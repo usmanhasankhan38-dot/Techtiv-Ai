@@ -27,7 +27,7 @@ export default function FinalCTA() {
   const root = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
   const live = !reduced
-  const s = useRef<CtaState>({ px: 0, py: 0, inside: 0, enter: live ? 0 : 1, exit: 0, hover: -1, cf: 0.6 })
+  const s = useRef<CtaState>({ px: 0, py: 0, inside: 0, enter: live ? 0 : 1, exit: 0, hover: -1, cf: 0.6, ct: 0.2, cw: 0.66 })
   const [webgl] = useState(() => hasWebGL())
   const [near, setNear] = useState(false)
   const [degraded, setDegraded] = useState(false)
@@ -52,19 +52,30 @@ export default function FinalCTA() {
     }
   }, [])
 
-  /* where the content ends, as a fraction of the section — the scene fits
-     the sculptures below it (layout offsets: immune to entrance transforms) */
+  /* where the content sits within the section — the scene frames
+     the discs around it (layout offsets: immune to entrance transforms) */
   useEffect(() => {
     const el = root.current!
     const btns = el.querySelector<HTMLElement>('.fc__btns')!
-    const measure = () => {
-      let y = btns.offsetHeight
-      let n: HTMLElement | null = btns
+    const eyebrow = el.querySelector<HTMLElement>('.fc__eyebrow')!
+    const title = el.querySelector<HTMLElement>('.fc__title')!
+    const topIn = (node: HTMLElement) => {
+      let y = 0
+      let n: HTMLElement | null = node
       while (n && n !== el) {
         y += n.offsetTop
         n = n.offsetParent as HTMLElement | null
       }
-      s.current.cf = Math.min(0.8, y / el.offsetHeight)
+      return y
+    }
+    const measure = () => {
+      s.current.cf = Math.min(0.8, (topIn(btns) + btns.offsetHeight) / el.offsetHeight)
+      s.current.ct = Math.max(0, topIn(eyebrow) / el.offsetHeight)
+      let maxW = 0
+      title.querySelectorAll<HTMLElement>('.fc__line > span').forEach((sp) => {
+        maxW = Math.max(maxW, sp.offsetWidth)
+      })
+      s.current.cw = Math.min(1, (maxW || title.offsetWidth) / el.offsetWidth)
     }
     measure()
     const ro = new ResizeObserver(measure)
