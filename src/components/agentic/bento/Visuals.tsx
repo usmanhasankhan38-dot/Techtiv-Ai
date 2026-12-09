@@ -1,7 +1,7 @@
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import type { AgentId } from '../agenticData'
-import { LEGAL, OPS_NODES } from './bentoData'
+import { OPS_NODES } from './bentoData'
 
 const rm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const on = (b: boolean) => (b ? 'is-on' : '')
@@ -52,6 +52,11 @@ function G({ n, s = 16 }: { n: string; s?: number }) {
     ),
     send: <path d="m14 2-6 6M14 2l-4 12-2.2-5.8L2 6z" />,
     chart: <path d="M2.5 12.5 6 8.5l3 2.5 4.5-6" />,
+    alert: <path d="M8 4.6v4.2M8 11.2v.1" />,
+    box: <path d="M2.8 5.2 8 2.6l5.2 2.6v5.6L8 13.4l-5.2-2.6zM2.8 5.2 8 7.8l5.2-2.6M8 7.8v5.6" />,
+    bolt: <path d="M8.8 2.5 4 9h3.6l-.6 4.5L12 7H8.3z" />,
+    quote: <path d="M3 9.5h10M3 6.5h10M3 12.5h6" />,
+    truck: <path d="M2.5 4.5h7v6h-7zM9.5 7h2.5l1.5 1.8v1.7h-4M5 12.2a1 1 0 1 0 0-2 1 1 0 0 0 0 2M11 12.2a1 1 0 1 0 0-2 1 1 0 0 0 0 2" />,
   }
   return (
     <svg className="g" viewBox="0 0 16 16" width={s} height={s} aria-hidden="true">
@@ -155,7 +160,6 @@ function useDraw(path: React.RefObject<SVGPathElement | null>, run: boolean, dur
 }
 
 export type VP = { step: number; N: number; variant: string; selected: boolean; compact: boolean; node: number; onNode: (i: number) => void }
-const atF = (step: number) => (k: number) => (step >= k ? 'is-on' : '')
 
 /* ---------------------------------------------------------------- 01 SDR */
 const SDR_QUALS: [string, string, number][] = [
@@ -639,179 +643,253 @@ function CFO({ step, variant, selected }: VP) {
 }
 
 /* ---------------------------------------------------------------- 06 LegalMind */
+const LEGAL_DOCS: Record<
+  string,
+  {
+    doc: string
+    clauses: { n: string; t: string; w: number[]; flag?: boolean }[]
+    rules: [string, boolean][]
+    risk: number
+    note: string
+  }
+> = {
+  policy: {
+    doc: 'Data handling policy',
+    clauses: [
+      { n: '2.1', t: 'Data we collect', w: [96, 80] },
+      { n: '4.2', t: 'Retention period', w: [92, 70], flag: false },
+      { n: '5.3', t: 'Breach contact', w: [88, 54], flag: true },
+    ],
+    rules: [
+      ['Retention period stated', true],
+      ['Access controls defined', true],
+      ['Breach contact listed', false],
+    ],
+    risk: 0,
+    note: '1 item to confirm',
+  },
+  contract: {
+    doc: 'Service agreement',
+    clauses: [
+      { n: '3.1', t: 'Payment terms', w: [94, 76], flag: false },
+      { n: '7.4', t: 'Limitation of liability', w: [90, 62] },
+      { n: '9.2', t: 'Automatic renewal', w: [86, 58], flag: true },
+    ],
+    rules: [
+      ['Payment terms present', true],
+      ['Liability cap present', true],
+      ['Renewal notice period', false],
+    ],
+    risk: 1,
+    note: '1 clause for legal review',
+  },
+  risk: {
+    doc: 'Supplier contract',
+    clauses: [
+      { n: '6.1', t: 'Termination rights', w: [92, 78], flag: false },
+      { n: '8.4', t: 'Indemnity scope', w: [90, 66], flag: true },
+      { n: '11.2', t: 'Data transfer', w: [84, 60], flag: true },
+    ],
+    rules: [
+      ['Termination rights', true],
+      ['Indemnity scope', false],
+      ['Data transfer terms', false],
+    ],
+    risk: 1,
+    note: '2 clauses flagged',
+  },
+}
+
 function Legal({ step, variant }: VP) {
-  const at = atF(step)
-  const l = LEGAL[variant] ?? LEGAL.contract
-  const lines = Array.from({ length: 11 }, (_, i) => ({ i, y: 64 + i * 18 + (i > 3 ? 8 : 0) + (i > 7 ? 8 : 0), w: [150, 164, 132, 158, 166, 148, 120, 160, 152, 138, 108][i] }))
+  const l = LEGAL_DOCS[variant] ?? LEGAL_DOCS.contract
+  const scanRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = scanRef.current
+    if (!el || step !== 2 || rm()) return
+    const tw = gsap.fromTo(
+      el,
+      { top: '0%', opacity: 1 },
+      {
+        top: '100%',
+        duration: 1.1,
+        ease: 'power1.inOut',
+        onComplete: () => void gsap.to(el, { opacity: 0, duration: 0.2 }),
+      },
+    )
+    return () => {
+      tw.kill()
+      gsap.set(el, { opacity: 0 })
+    }
+  }, [step])
+  const tiers = ['Low', 'Medium', 'High']
   return (
-    <svg viewBox="0 0 420 300" className="bx bx--legal" aria-hidden="true">
-      <g className="lg-doc" transform="translate(24 22)">
-        <rect width="214" height="264" rx="14" className="bx-glass bx-glass--hi" />
-        <text x="18" y="26" className="bx-t bx-t--b">
-          {l.doc}
-        </text>
-        <text x="18" y="41" className="bx-t bx-t--xs">
-          Sample document
-        </text>
-        {lines.map(({ i, y, w }) => {
-          const hl = l.hl.includes(i)
-          return (
-            <g key={i}>
-              <rect x="14" y={y - 7} width={w + 12} height="14" rx="4" className={`lg-hl ${hl && step >= 3 ? 'is-on' : ''}`} style={{ transitionDelay: `${l.hl.indexOf(i) * 140}ms` }} />
-              <rect x="20" y={y - 2} width={w} height="4" rx="2" className={`lg-ln ${hl && step >= 3 ? 'is-hl' : ''}`} />
-              {hl && (
-                <g className={`lg-mark ${at(4)}`} transform={`translate(196 ${y})`}>
-                  <circle r="7" />
-                  <text y="3.5" textAnchor="middle" className="bx-t bx-t--xs">
-                    §
-                  </text>
-                </g>
-              )}
-            </g>
-          )
-        })}
-        <rect x="6" width="202" height="2" className={`lg-scan ${step === 2 ? 'is-run' : ''}`} y="50" />
-      </g>
-      <g className={`lg-panel ${at(4)}`} transform="translate(254 22)">
-        <rect width="150" height="264" rx="14" className="bx-glass" />
-        <text x="14" y="26" className="bx-t bx-t--s">
-          Policy match
-        </text>
-        {l.rules.map(([r, ok], i) => (
-          <g key={r} transform={`translate(14 ${50 + i * 40})`} className={`lg-rule ${step >= 5 ? (ok ? 'is-ok' : 'is-flag') : ''}`} style={{ transitionDelay: `${i * 120}ms` }}>
-            <rect width="16" height="16" rx="5" />
-            <path d={ok ? 'm4 8.3 3 3 5-5.6' : 'M8 4.5v5M8 12.2v.1'} />
-            <foreignObject x="22" y="-2" width="104" height="34">
-              <div className="lg-rule__t">{r}</div>
-            </foreignObject>
-          </g>
-        ))}
-        <g className={`lg-risk ${at(5)} is-${l.risk.toLowerCase()}`} transform="translate(14 184)">
-          <text className="bx-t bx-t--xs">Review status</text>
-          <rect y="8" width="122" height="26" rx="13" />
-          <text x="61" y="25" textAnchor="middle" className="bx-t">
-            {l.risk} risk
-          </text>
-          <text y="52" className="bx-t bx-t--xs">
-            {l.note}
-          </text>
-          <text y="66" className="bx-t bx-t--xs lg-disclaim">
-            Sample · not legal advice
-          </text>
-        </g>
-      </g>
-    </svg>
+    <div className={`v v-lg ${step >= 5 ? 'is-done' : ''}`}>
+      <div key={variant} className={`lg-doc ui-raised ${on(step >= 1)}`}>
+        <div className="lg-doc__h">
+          <G n="doc" s={14} />
+          <b>{l.doc}</b>
+          <small>Sample</small>
+        </div>
+        <div className="lg-doc__b">
+          <span ref={scanRef} className="lg-scan" />
+          {l.clauses.map((c, i) => {
+            const hasFlag = c.flag !== undefined
+            return (
+              <div
+                key={c.n}
+                className={`lg-cl ${hasFlag && step >= 3 ? (c.flag ? 'is-flag' : 'is-ok') : ''}`}
+                style={{ transitionDelay: `${i * 160}ms` }}
+              >
+                <span className="lg-cl__t">
+                  <em>§ {c.n}</em> {c.t}
+                </span>
+                {c.w.map((w, wi) => (
+                  <span key={wi} className="lg-ln" style={{ width: `${w}%` }} />
+                ))}
+                {hasFlag && (
+                  <span className={`lg-pin ${on(step >= 4)}`} style={{ transitionDelay: `${i * 140}ms` }}>
+                    <G n={c.flag ? 'alert' : 'check'} s={12} />
+                  </span>
+                )}
+              </div>
+            )
+          })}
+          <div className="lg-fill" aria-hidden="true">
+            {[94, 88, 72, 90, 64, 86, 78].map((w, i) => (
+              <span key={i} className="lg-ln" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="lg-side">
+        <ul className="lg-rules">
+          {l.rules.map(([label, ok], i) => (
+            <li key={label} className={step >= 4 ? (ok ? 'is-ok' : 'is-flag') : ''} style={{ transitionDelay: `${i * 140}ms` }}>
+              <span className="lg-rules__m">
+                <G n={ok ? 'check' : 'alert'} s={12} />
+              </span>
+              {label}
+            </li>
+          ))}
+        </ul>
+        <div className={`lg-risk ${on(step >= 5)}`}>
+          <small>Review status</small>
+          <div className="lg-meter" data-r={step >= 5 ? l.risk : -1}>
+            {tiers.map((t) => (
+              <span key={t} />
+            ))}
+          </div>
+          <b>{step >= 5 ? `${tiers[l.risk]} risk` : 'Reviewing…'}</b>
+          <small>{l.note} · not legal advice</small>
+        </div>
+      </div>
+    </div>
   )
 }
 
 /* ---------------------------------------------------------------- 07 OpsBot (wide) */
-type ON = { x: number; y: number; k: number; shape?: 'diamond' | 'human' }
-const OPS_FULL: ON[] = [
-  { x: 64, y: 160, k: 1 },
-  { x: 196, y: 160, k: 2 },
-  { x: 330, y: 160, k: 3, shape: 'diamond' },
-  { x: 520, y: 92, k: 4 },
-  { x: 666, y: 92, k: 5, shape: 'human' },
-  { x: 812, y: 92, k: 6 },
-]
-const OPS_COMPACT: ON[] = [
-  { x: 64, y: 140, k: 1 },
-  { x: 220, y: 140, k: 2 },
-  { x: 370, y: 140, k: 3, shape: 'diamond' },
-  { x: 64, y: 420, k: 4 },
-  { x: 220, y: 420, k: 5, shape: 'human' },
-  { x: 370, y: 420, k: 6 },
-]
+const OPS_ICONS = ['bolt', 'box', 'flow', 'quote', 'user', 'truck']
+const OPS_SUBS = ['Below threshold', '18 of 120 left', 'Reorder now', '3 vendors asked', 'Manager · a person', 'Delivery booked']
+const OPS_TITLES = ['Stock alert', 'Check inventory', 'Reorder?', 'Request quotes', 'Approval', 'Order confirmed']
+
 function Ops({ step, selected, compact, node, onNode }: VP) {
-  const P = compact ? OPS_COMPACT : OPS_FULL
-  const edge = (a: ON, b: ON) => {
-    if (Math.abs(a.y - b.y) < 2) return `M${a.x + 26},${a.y} H${b.x - 26}`
-    if (compact) return `M${a.x},${a.y + 28} C${a.x},${a.y + 150} ${b.x},${b.y - 150} ${b.x},${b.y - 28}`
-    return `M${a.x + 26},${a.y} C${a.x + 90},${a.y} ${b.x - 90},${b.y} ${b.x - 26},${b.y}`
-  }
-  const mon = compact ? null : { x: 520, y: 236 }
+  const level = step >= 1 ? 15 : 34
   const focus = node >= 0
+  const wireRefs = useMemo(() => Array.from({ length: 5 }, () => createRef<SVGPathElement>()), [])
+  const coords: [number, number][] = compact
+    ? [
+        [60, 34],
+        [60, 106],
+        [60, 178],
+        [60, 250],
+        [60, 322],
+        [60, 394],
+      ]
+    : [
+        [82, 56],
+        [300, 56],
+        [518, 56],
+        [518, 168],
+        [300, 168],
+        [82, 168],
+      ]
+  const wirePath = (i: number) => {
+    const [x1, y1] = coords[i]
+    const [x2, y2] = coords[i + 1]
+    if (compact) return `M22,${y1 + 20} V${y2 - 20}`
+    if (y1 === y2) return x1 < x2 ? `M${x1 + 80},${y1} H${x2 - 80}` : `M${x1 - 80},${y1} H${x2 + 80}`
+    return `M${x1},${y1 + 28} V${y2 - 28}`
+  }
+
   return (
-    <svg viewBox={compact ? '0 0 440 560' : '0 0 880 300'} className={`bx bx--ops ${focus ? 'has-focus' : ''}`} aria-hidden={!selected}>
-      <g transform="translate(24 30)" className="op-status">
-        {[
-          ['Supplier portal', 'ok'],
-          ['Inventory', 'low'],
-          ['ERP sync', 'ok'],
-        ].map(([t, s], i) => (
-          <g key={t} transform={`translate(${i * 128} 0)`}>
-            <rect width="118" height="24" rx="12" className="bx-glass" />
-            <circle cx="15" cy="12" r="4" className={`op-led is-${s}`} />
-            <text x="26" y="16" className="bx-t bx-t--xs">
-              {t} · {s}
-            </text>
-          </g>
-        ))}
-      </g>
-      {P.slice(0, -1).map((a, i) => {
-        const b = P[i + 1]
-        const on = step >= b.k
-        const dim = focus && node !== i && node !== i + 1
-        return <path key={i} d={edge(a, b)} pathLength={1} className={`op-edge ${on ? 'is-on' : ''} ${dim ? 'is-dim' : ''}`} />
-      })}
-      {mon && (
-        <g className={`op-no ${step >= 3 ? 'is-quiet' : ''}`}>
-          <path d={`M${P[2].x},${P[2].y + 28} C${P[2].x},${mon.y} ${mon.x - 90},${mon.y} ${mon.x - 26},${mon.y}`} className="op-edge op-edge--no" />
-          <rect x={mon.x - 26} y={mon.y - 16} width="120" height="32" rx="12" className="bx-glass" />
-          <text x={mon.x - 12} y={mon.y + 4.5} className="bx-t bx-t--xs">
-            No · log &amp; monitor
-          </text>
-        </g>
-      )}
-      {!compact && (
-        <text x="420" y="110" className={`bx-t bx-t--xs op-yes ${step >= 3 ? 'is-on' : ''}`}>
-          Yes · reorder
-        </text>
-      )}
-      {P.map((p, i) => {
-        const n = OPS_NODES[i]
-        const st = step > p.k ? 'is-done' : step === p.k ? 'is-now' : ''
-        const dim = focus && node !== i
-        return (
-          <g
-            key={n.id}
-            className={`op-node ${st} ${node === i ? 'is-picked' : ''} ${dim ? 'is-dim' : ''} ${selected ? 'is-pickable' : ''}`}
-            transform={`translate(${p.x} ${p.y})`}
-            role={selected ? 'button' : undefined}
-            tabIndex={selected ? 0 : -1}
-            aria-label={selected ? `${n.t}: ${n.d}` : undefined}
-            aria-pressed={selected ? node === i : undefined}
-            onClick={(e) => {
-              if (!selected) return
-              e.stopPropagation()
-              onNode(node === i ? -1 : i)
-            }}
-            onKeyDown={(e) => {
-              if (!selected || (e.key !== 'Enter' && e.key !== ' ')) return
-              e.preventDefault()
-              e.stopPropagation()
-              onNode(node === i ? -1 : i)
-            }}
-          >
-            <circle r="34" className="op-hit" />
-            {p.shape === 'diamond' ? <rect x="-19" y="-19" width="38" height="38" rx="8" transform="rotate(45)" className="op-body" /> : <rect x="-26" y="-26" width="52" height="52" rx="16" className="op-body" />}
-            {p.shape === 'human' ? (
-              <path d="M-5.5 -4a5.5 5.5 0 1 1 11 0 5.5 5.5 0 0 1-11 0M-10 12c2.3-4 5.6-6 10-6s7.7 2 10 6" className="op-glyph" />
-            ) : p.shape === 'diamond' ? (
-              <text y="4.5" textAnchor="middle" className="bx-t bx-t--b op-q">
-                ?
-              </text>
-            ) : (
-              <circle r="5" className="op-core" />
-            )}
-            <circle r="30" className="op-ripple" />
-            <text y="48" textAnchor="middle" className="bx-t op-label">
-              {n.t}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+    <div className={`v v-op ${compact ? 'is-compact' : ''} ${focus ? 'has-focus' : ''}`}>
+      <div className={`op-inv ui-raised ${on(step >= 1)}`}>
+        <div className="op-inv__h">
+          <G n="box" s={14} />
+          <b>Packaging film</b>
+          <small>SKU 2041 · sample</small>
+        </div>
+        <div className="op-tank">
+          <span className="op-tank__fill" style={{ '--lv': level / 100 } as React.CSSProperties} />
+          <span className="op-tank__line">
+            <i>Reorder at 20%</i>
+          </span>
+        </div>
+        <div className="op-inv__f">
+          <span>
+            <Roll v={level} />%
+          </span>
+          <span className={`op-led ${step >= 1 ? 'is-low' : ''}`}>{step >= 1 ? 'Low stock' : 'Healthy'}</span>
+        </div>
+      </div>
+      <div className="op-flow">
+        <svg
+          viewBox={compact ? '0 0 44 428' : '0 0 600 224'}
+          className="op-wires"
+          aria-hidden="true"
+          preserveAspectRatio={compact ? 'none' : 'xMidYMid meet'}
+        >
+          {coords.slice(0, -1).map((_, i) => (
+            <g key={i}>
+              <path d={wirePath(i)} className={`op-e ${step >= i + 2 ? 'is-on' : ''} ${focus && node !== i && node !== i + 1 ? 'is-dim' : ''}`} />
+              <path ref={wireRefs[i]} d={wirePath(i)} className="op-e op-e--ghost" />
+              <Packet path={wireRefs[i]} run={step === i + 2} dur={0.7} />
+            </g>
+          ))}
+        </svg>
+        {!compact && <span className={`op-no ${step >= 3 ? 'is-quiet' : ''}`}>No · keep monitoring</span>}
+        {OPS_NODES.map((n, i) => {
+          const k = i + 1
+          const st = step > k ? 'is-done' : step === k ? 'is-now' : ''
+          const [cx, cy] = coords[i]
+          return (
+            <button
+              key={n.id}
+              type="button"
+              tabIndex={selected ? 0 : -1}
+              aria-hidden={!selected}
+              aria-pressed={selected ? node === i : undefined}
+              aria-label={selected ? `${n.t}: ${n.d}` : undefined}
+              className={`op-n ${st} ${i === 2 ? 'op-n--q' : ''} ${node === i ? 'is-picked' : ''} ${focus && node !== i ? 'is-dim' : ''}`}
+              style={compact ? { top: `${(cy / 428) * 100}%` } : { left: `${(cx / 600) * 100}%`, top: `${(cy / 224) * 100}%` }}
+              onClick={(e) => {
+                if (!selected) return
+                e.stopPropagation()
+                onNode(node === i ? -1 : i)
+              }}
+            >
+              <span className="op-n__ic">
+                <G n={step > k ? 'check' : OPS_ICONS[i]} s={15} />
+              </span>
+              <span className="op-n__t">
+                <b>{OPS_TITLES[i]}</b>
+                <small>{step >= k ? OPS_SUBS[i] : 'Waiting'}</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
