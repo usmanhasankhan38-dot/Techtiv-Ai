@@ -7,13 +7,14 @@
 }
 .nav__inner {
   position: relative;
-  max-width: var(--content-max);
+  max-width: 1520px;
   margin: 0 auto;
   height: 64px;
-  padding: 0 10px 0 16px;
-  display: flex;
+  padding: 0 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-6);
+  column-gap: 20px;
   border-radius: var(--radius-lg);
   isolation: isolate;
 }
@@ -43,6 +44,7 @@
   align-items: center;
   gap: 10px;
   flex: none;
+  justify-self: start;
 }
 .logo__mark {
   display: grid;
@@ -73,9 +75,8 @@
 
 /* ---------- centred rail ---------- */
 .nav__links {
-  flex: 1;
   display: none;
-  justify-content: center;
+  justify-self: center;
 }
 .nav__rail {
   position: relative;
@@ -83,105 +84,99 @@
   margin: 0;
   padding: 4px;
   display: flex;
-  gap: 2px;
-  border-radius: 12px;
+  gap: 0;
+  white-space: nowrap;
+  border-radius: 999px;
   border: 1px solid var(--nav-rail-border);
   background: var(--nav-rail-bg);
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
-  overflow: hidden;
 }
 .nav__rail a {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 9px 13px;
-  border-radius: 8px;
-  font-size: 0.9375rem;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
   font-weight: 500;
+  line-height: 1.25;
   color: var(--nav-link);
   white-space: nowrap;
-  transition: color 0.25s var(--ease-out), text-shadow 0.3s var(--ease-out), background-color 0.3s var(--ease-out);
+  transition: color 0.25s var(--ease-out), text-shadow 0.3s var(--ease-out);
 }
 .nav__rail a:hover,
-.nav__rail a:focus-visible {
+.nav__rail a:focus-visible,
+.nav__rail a.is-active {
   color: var(--nav-link-hover);
+}
+.nav__rail a:hover {
   text-shadow: var(--nav-link-glow);
 }
 .nav__rail a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-/* active (current section) — a seated chip with a small lime pip; distinct
-   from the travelling hover light */
 .nav__rail a.is-active {
-  color: var(--nav-link-hover);
-  background: var(--nav-active-bg);
-  box-shadow: inset 0 0 0 1px var(--nav-active-border);
-}
-.nav__rail a.is-active::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 4px;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--nav-active-dot);
-  box-shadow: 0 0 6px var(--nav-active-dot);
+  font-weight: 600;
 }
 
-/* hover light: a concentrated line on the rail's lower edge + a haze that
-   rises from it, like light leaking under a door */
-.nav__glow {
+/* gliding pill indicator */
+.nav__pill {
   position: absolute;
+  top: 4px;
+  bottom: 4px;
   left: 0;
-  bottom: 0;
-  height: 100%;
+  border-radius: 999px;
   pointer-events: none;
   opacity: 0;
+  background: var(--nav-pill-bg);
+  box-shadow: var(--nav-pill-shadow);
   will-change: transform, width;
 }
-.nav__glow-haze {
+.nav__pill-line {
   position: absolute;
-  left: -20%;
-  right: -20%;
-  bottom: -18px;
-  height: 44px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--nav-glow-mid), var(--nav-glow-haze) 45%, transparent 72%);
-  filter: blur(6px);
-}
-.nav__glow-line {
-  position: absolute;
-  left: 8%;
-  right: 8%;
+  left: 22%;
+  right: 22%;
   bottom: 0;
   height: 1.5px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--nav-glow-mid) 22%, var(--nav-glow-core) 50%, var(--nav-glow-mid) 78%, transparent);
-  box-shadow: 0 0 8px var(--nav-glow-mid), 0 -1px 10px var(--nav-glow-haze);
+  background: linear-gradient(90deg, transparent, var(--nav-glow-mid) 25%, var(--nav-glow-core) 50%, var(--nav-glow-mid) 75%, transparent);
+  box-shadow: 0 0 8px var(--nav-glow-mid);
 }
 
 /* ---------- right cluster ---------- */
 .nav__actions {
-  margin-left: auto;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .nav__login {
-  padding: 8px 10px;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--nav-link);
-  border-radius: var(--radius-sm);
-  transition: color var(--dur-fast) var(--ease-out), text-shadow 0.3s var(--ease-out);
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--nav-link-hover);
+  background: var(--nav-rail-bg);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--nav-rail-border), inset 1px 1px 0 var(--lg-rim-hi);
+  transition: box-shadow 0.3s var(--ease-out), text-shadow 0.3s var(--ease-out);
 }
 .nav__login:hover {
-  color: var(--nav-link-hover);
   text-shadow: var(--nav-link-glow);
+  box-shadow: inset 0 0 0 1px var(--nav-active-border), inset 1px 1px 0 var(--lg-rim-hi), var(--nav-pill-shadow);
+}
+.nav__login:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.nav__cta,
+.nav__tt {
+  flex: none;
 }
 .nav__tt--full {
   display: none;
@@ -261,26 +256,41 @@
   font-size: var(--fs-small);
 }
 
-@media (min-width: 1240px) {
+@media (min-width: 1280px) {
   .nav__links {
-    display: flex;
+    display: block;
   }
-  .nav__tt--full {
-    display: inline-block;
-  }
-  .nav__tt--compact,
   .nav__menu-btn,
   .nav__panel {
     display: none !important;
   }
 }
-@media (max-width: 1360px) and (min-width: 1240px) {
+@media (min-width: 1560px) {
+  .nav__tt--full {
+    display: inline-block;
+  }
+  .nav__tt--compact {
+    display: none;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1379px) {
   .nav__inner {
-    gap: var(--space-4);
+    column-gap: 12px;
   }
   .nav__rail a {
-    padding: 9px 10px;
-    font-size: 0.875rem;
+    padding: 8px 11px;
+    font-size: 0.85rem;
+  }
+  .nav__actions {
+    gap: 8px;
+  }
+  .nav__login {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 1279px) {
+  .nav__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .nav__login {
     display: none;
@@ -294,7 +304,6 @@
     height: 58px;
     padding: 0 6px 0 12px;
   }
-  .nav__login,
   .nav__actions > .nav__cta {
     display: none;
   }

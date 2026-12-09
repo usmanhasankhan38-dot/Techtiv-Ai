@@ -71,6 +71,167 @@
 }
 [data-theme='light'] {
   --c-212-255-61: 120 165 0;
+  --c-232-255-245: 12 28 21;
+  --c-74-138-114: 50 84 70;
+  --c-198-255-0: 66 118 0;
+  --c-214-255-90: 92 150 0;
+  --c-212-255-61: 92 150 0;
+  --c-61-232-255: 0 116 138;
+  --c-0-0-0: 14 32 24;
+  --shadow-k: 0.5;
+  --c-3-13-6: 245 246 243;
+  --c-2-11-14: 236 242 238;
+  --c-1-8-5: 228 236 231;
+  --c-2-8-4: 228 236 231;
+  --c-2-8-5: 228 236 231;
+  --c-2-9-6: 230 237 233;
+  --c-3-9-6: 232 239 234;
+  --c-3-10-7: 232 239 234;
+  --c-4-10-7: 236 242 238;
+  --c-4-11-7: 236 242 238;
+  --c-4-11-8: 238 243 240;
+  --c-4-13-10: 240 245 242;
+  --c-4-14-18: 248 250 249;
+  --c-4-16-14: 250 252 251;
+  --c-4-20-13: 250 252 251;
+  --c-5-12-9: 246 248 246;
+  --c-5-13-8: 246 248 246;
+  --c-5-13-10: 246 248 246;
+  --c-5-14-10: 248 250 248;
+  --c-5-20-15: 250 252 251;
+  --c-6-14-10: 248 250 248;
+  --c-6-16-11: 250 251 250;
+  --c-6-18-9: 252 253 252;
+  --c-6-18-12: 252 253 252;
+  --c-6-20-11: 252 253 252;
+  --c-7-15-11: 250 251 250;
+  --c-7-18-12: 252 253 252;
+  --c-7-18-13: 252 253 252;
+  --c-8-18-10: 255 255 255;
+  --c-8-19-14: 255 255 255;
+  --c-8-20-13: 255 255 255;
+  --c-8-20-15: 255 255 255;
+  --c-8-26-20: 255 255 255;
+  --c-9-22-16: 255 255 255;
+  --c-10-20-15: 255 255 255;
+  --c-10-21-15: 255 255 255;
+  --c-10-22-16: 255 255 255;
+  --c-10-24-15: 255 255 255;
+  --c-10-24-17: 255 255 255;
+  --c-10-33-16: 255 255 255;
+  --c-11-22-17: 255 255 255;
+  --c-11-23-17: 255 255 255;
+  --c-11-24-17: 255 255 255;
+  --c-11-26-7: 255 255 255;
+  --c-11-26-18: 255 255 255;
+  --c-12-44-34: 236 243 239;
+  --c-13-31-22: 255 255 255;
+  --c-15-36-24: 244 248 245;
+  --c-16-32-14: 240 246 236;
+  --c-17-38-28: 236 243 239;
+  --c-19-42-26: 232 240 235;
+  --c-20-34-8: 236 244 226;
+  --c-20-36-28: 228 236 231;
+  --c-20-40-30: 226 235 230;
+  --c-26-42-34: 222 231 226;
+  --text-primary: #0c1c15;
+  --text-body: #10221ad6;
+  --text-soft: #10221aad;
+  --text-muted: #325446;
+  --gradient-brand: linear-gradient(95deg, #00748a 0%, #087f62 52%, #4e8c00 100%);
+  --hero-eyebrow-bg: #087f6212;
+  --hero-eyebrow-border: #087f6252;
+  --icon-wrap-bg: #087f6212;
+  --icon-wrap-border: #087f6238;
+  --border-subtle: #102c1f1f;
+  --glass-border: #102c1f1a;
+  --glass-border-strong: #fff;
+  --pz-porcelain: 245 246 243;
+  --pz-white: 255 255 255;
+  --pz-mineral: 227 237 231;
+  --pz-mineral-2: 214 229 221;
+  --pz-feather: 160px;
+  --lg-tint-a: #fffffff7;
+  --lg-tint-b: #fbfcfbe6;
+  --lg-tint-c: #ecf3efeb;
+  --lg-tint-solid-b: #fcfdfcf7;
+  --lg-tint-solid-c: #f0f5f2f7;
+  --lg-sheen: #ffffffe6;
+  --lg-spec-k: 0.85;
+  --lg-rim-hi: #fff;
+  --lg-rim-lo: #1e3c2d42;
+  --lg-hairline: #102c1f1a;
+  --lg-bevel-glow: #fff;
+  --lg-bevel-shade: #1e403026;
+  --lg-edge-tint: #087f6212;
+  --lg-shadow-contact: #16302433;
+  --lg-shadow-ambient: #1634263d;
+  --lg-well-bg: linear-gradient(150deg, #e2eae5e6, #f0f5f2e6);
+  --lg-well-in-dark: #1e3c2d2e;
+  --lg-well-line: #102c1f14;
+  --lg-drop: 2px 3px 5px -2px var(--lg-shadow-contact), 10px 18px 40px -18px var(--lg-shadow-ambient), 0 0 0 1px #102c1f09;
+  --lg-drop-hover: 3px 5px 8px -3px var(--lg-shadow-contact), 16px 30px 60px -24px var(--lg-shadow-ambient), 0 0 0 1px #087f621f;
+  --nav-rail-bg: #ffffffc7;
+  --nav-rail-border: #102c1f1a;
+  --nav-link: #10221abd;
+  --cta-primary-fill: linear-gradient(180deg, #0f5a3f 0%, #08402c 100%);
+  --cta-primary-fill-hover: linear-gradient(180deg, #13694a 0%, #094a33 100%);
+  --cta-primary-halo: #087f624d;
+  --cta-shadow: 0 2px 4px -1px #08402c40, 0 14px 28px -14px #08402c80;
+  --cta-secondary-ink: #08402c;
+  --cta-secondary-base: #087f6247;
+}
+[data-theme='light'] .page-backdrop {
+  background: radial-gradient(60% 42% at 50% -6%, #fff, #fff0 70%), radial-gradient(70% 40% at 50% 104%, #087f6217, #0000 70%), radial-gradient(38% 34% at 12% 62%, #00748a0f, #0000 70%), radial-gradient(34% 30% at 88% 40%, #bfff0012, #0000 70%), linear-gradient(#f8f9f6 0%, #eef3ef 55%, #e3ece6 100%);
+}
+[data-theme='light'] .page-backdrop::after {
+  opacity: 1;
+  background-image: linear-gradient(#102c1f0e 1px, #0000 1px), linear-gradient(90deg, #102c1f0e 1px, #0000 1px);
+  background-position: top;
+  background-size: 96px 96px;
+  -webkit-mask-image: radial-gradient(75% 65% at 50% 40%, #000 20%, #0000 85%);
+  mask-image: radial-gradient(75% 65% at 50% 40%, #000 20%, #0000 85%);
+}
+[data-theme='light'] :is(#workflow-automation, #ai-assessment, #ai-consultant, #agentic-solutions, #ai-automation, #web-app-development, #how-it-works, #blueprint-preview, #pricing, #faq) {
+  --tone: var(--pz-white);
+  background-image: var(--atmo, linear-gradient(transparent, transparent)), linear-gradient(180deg, rgb(var(--tone) / 0) 0, rgb(var(--tone)) var(--pz-feather), rgb(var(--tone)) calc(100% - var(--pz-feather)), rgb(var(--tone) / 0) 100%);
+}
+[data-theme='light'] #workflow-automation,
+[data-theme='light'] #ai-automation,
+[data-theme='light'] #blueprint-preview,
+[data-theme='light'] #faq {
+  --tone: var(--pz-white);
+  --atmo: radial-gradient(60% 50% at 50% 50%, #fff0, #fff0 100%), linear-gradient(90deg, #102c1f0a 1px, transparent 1px) 0 0 / 96px 100%;
+}
+[data-theme='light'] #ai-consultant,
+[data-theme='light'] #how-it-works {
+  --tone: var(--pz-mineral);
+  --atmo: radial-gradient(50% 40% at 80% 30%, #ffffffbf, transparent 70%);
+}
+[data-theme='light'] #ai-assessment {
+  --tone: var(--pz-porcelain);
+  --atmo: radial-gradient(50% 45% at 50% 70%, #087f6214, transparent 72%), radial-gradient(30% 30% at 15% 20%, #bfff0014, transparent 70%);
+}
+[data-theme='light'] #web-app-development {
+  --tone: var(--pz-porcelain);
+  --atmo: radial-gradient(45% 40% at 50% 85%, #00748a14, transparent 72%);
+}
+[data-theme='light'] #agentic-solutions {
+  --tone: var(--pz-mineral-2);
+  --atmo: radial-gradient(32% 28% at 50% 46%, #fffffff2, #fff0 72%), radial-gradient(60% 30% at 50% 100%, #087f621a, transparent 70%);
+}
+[data-theme='light'] #pricing {
+  --tone: 218 235 226;
+  --atmo: radial-gradient(50% 40% at 50% 10%, #ffffffd9, transparent 70%), radial-gradient(40% 40% at 50% 100%, #087f621f, transparent 70%);
+}
+[data-theme='light'] .ft {
+  background: radial-gradient(60% 50% at 50% 100%, #087f621a, #0000 70%), linear-gradient(#edf3ef, #dfe9e3);
+}
+[data-theme='light'] :is(.hero__eyebrow, .fc__eyebrow, [class$=__eyebrow]) {
+  color: #087f62;
+}
+[data-theme='light'] :is(h1, h2) em {
+  filter: saturate(1.15);
 }
 
 /* one coordinated colour transition for the switch only (class lives ~0.75s) */

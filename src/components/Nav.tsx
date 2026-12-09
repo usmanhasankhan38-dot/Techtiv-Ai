@@ -105,8 +105,8 @@ export default function Nav() {
     }
     const rr = rail.getBoundingClientRect()
     const tr = target.getBoundingClientRect()
-    const w = tr.width * 0.86
-    const x = tr.left - rr.left + (tr.width - w) / 2
+    const w = tr.width
+    const x = tr.left - rr.left
     const fromHidden = Number(gsap.getProperty(g, 'opacity')) < 0.05
     if (instant || fromHidden || reducedMotion()) {
       gsap.set(g, { x, width: w })
@@ -163,7 +163,7 @@ export default function Nav() {
         btnRef.current?.focus()
       }
     }
-    const mq = window.matchMedia('(min-width: 1240px)')
+    const mq = window.matchMedia('(min-width: 1280px)')
     const onMq = () => mq.matches && setOpen(false)
     document.addEventListener('keydown', onKey)
     mq.addEventListener('change', onMq)
@@ -200,9 +200,8 @@ export default function Nav() {
                 </a>
               </li>
             ))}
-            <li ref={glowRef} className="nav__glow" aria-hidden="true" role="presentation">
-              <span className="nav__glow-haze" />
-              <span className="nav__glow-line" />
+            <li ref={glowRef} className="nav__pill" aria-hidden="true" role="presentation">
+              <span className="nav__pill-line" />
             </li>
           </ul>
         </nav>
