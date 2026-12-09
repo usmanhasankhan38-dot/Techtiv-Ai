@@ -1,290 +1,370 @@
+import { createRef, useEffect, useMemo, useRef } from 'react'
+import gsap from 'gsap'
 import type { AgentId } from '../agenticData'
-import { CONTENT_MODES, FINANCE, LEGAL, OPS_NODES, RESEARCH, RESEARCH_NODES, SUPPORT } from './bentoData'
+import { FINANCE, LEGAL, OPS_NODES, SUPPORT } from './bentoData'
 
-/* ==========================================================================
-   Seven living interfaces — one family
-   · every visual is a pure function of `step` (0…N) and `variant`; CSS
-     transitions carry the motion, so replays and switches are smooth
-   · light from the top (stage beam), lime = what is happening now,
-     cyan = structure / done, hairlines 1px, data strokes 1.5px
-   · real text stays crisp vector text; minimum 10 user units
-   · `--px/--py` (−1…1) from the card pointer give a light parallax
-   ========================================================================== */
+const rm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const on = (b: boolean) => (b ? 'is-on' : '')
+
+function G({ n, s = 16 }: { n: string; s?: number }) {
+  const paths: Record<string, React.ReactNode> = {
+    check: <path d="m4.5 8.5 2.5 2.5 4.8-5.5" />,
+    cal: (
+      <>
+        <rect x="2.5" y="3.5" width="11" height="10" rx="2" />
+        <path d="M5.5 2v2.5M10.5 2v2.5M2.5 7h11" />
+      </>
+    ),
+    doc: (
+      <>
+        <path d="M4 2.5h5.5L12.5 5.5v8h-8.5z" />
+        <path d="M9.5 2.5v3h3M6 8.5h4M6 11h3" />
+      </>
+    ),
+    flow: (
+      <>
+        <circle cx="4" cy="5" r="1.5" />
+        <circle cx="12" cy="5" r="1.5" />
+        <circle cx="8" cy="12" r="1.5" />
+        <path d="M5.3 5.8 7.2 10.6M10.7 5.8 8.8 10.6" />
+      </>
+    ),
+    tag: <path d="M3 8.5V3h5.5l5 5-5.5 5.5-5-5ZM6 6h.01" />,
+    news: (
+      <>
+        <rect x="2.5" y="3" width="11" height="10" rx="1.8" />
+        <path d="M5 6h6M5 8.5h6M5 11h3.5" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="7" cy="7" r="4" />
+        <path d="m10 10 3.2 3.2" />
+      </>
+    ),
+    star: <path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" />,
+    shield: <path d="M8 2.2 13 4.4v3.8c0 3-2 5.2-5 6.2-3-1-5-3.2-5-6.2V4.4z" />,
+  }
+  return (
+    <svg className="g" viewBox="0 0 16 16" width={s} height={s} aria-hidden="true">
+      {paths[n]}
+    </svg>
+  )
+}
+
+function Words({ text, run, gap = 55, className = '' }: { text: string; run: boolean; gap?: number; className?: string }) {
+  return (
+    <span className={`stw ${on(run)} ${className}`}>
+      {text.split(' ').map((w, i) => (
+        <span key={`${w}-${i}`}>
+          <span style={{ transitionDelay: run ? `${i * gap}ms` : '0ms' }}>{w}</span>{' '}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function Roll({ v, fmt = (x: number) => Math.round(x).toString(), d = 0.9 }: { v: number; fmt?: (x: number) => string; d?: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const st = useRef({ x: v })
+  useEffect(() => {
+    const el = ref.current!
+    if (rm()) {
+      st.current.x = v
+      el.textContent = fmt(v)
+      return
+    }
+    const tw = gsap.to(st.current, {
+      x: v,
+      duration: d,
+      ease: 'power3.out',
+      overwrite: true,
+      onUpdate: () => {
+        el.textContent = fmt(st.current.x)
+      },
+    })
+    return () => void tw.kill()
+  }, [v, d, fmt])
+  return (
+    <span ref={ref} className="roll">
+      {fmt(st.current.x)}
+    </span>
+  )
+}
+
+function Packet({ path, run, dur = 0.9, delay = 0, r = 3.5 }: { path: React.RefObject<SVGPathElement | null>; run: boolean; dur?: number; delay?: number; r?: number }) {
+  const ref = useRef<SVGCircleElement>(null)
+  useEffect(() => {
+    const p = path.current
+    const dot = ref.current
+    if (!p || !dot || !run || rm()) return
+    const len = p.getTotalLength()
+    const c = { t: 0 }
+    const tw = gsap.fromTo(
+      c,
+      { t: 0 },
+      {
+        t: 1,
+        duration: dur,
+        delay,
+        ease: 'power2.inOut',
+        onStart: () => dot.setAttribute('opacity', '1'),
+        onUpdate: () => {
+          const pt = p.getPointAtLength(c.t * len)
+          dot.setAttribute('cx', pt.x.toFixed(1))
+          dot.setAttribute('cy', pt.y.toFixed(1))
+        },
+        onComplete: () => {
+          gsap.to(dot, { attr: { opacity: 0 }, duration: 0.25 })
+        },
+      },
+    )
+    return () => {
+      tw.kill()
+      dot.setAttribute('opacity', '0')
+    }
+  }, [run, path, dur, delay])
+  return <circle ref={ref} r={r} opacity="0" className="pk" />
+}
+
 export type VP = { step: number; N: number; variant: string; selected: boolean; compact: boolean; node: number; onNode: (i: number) => void }
 const atF = (step: number) => (k: number) => (step >= k ? 'is-on' : '')
 
 /* ---------------------------------------------------------------- 01 SDR */
-function SDR({ step, selected }: VP) {
-  const at = atF(step)
-  const crumb = step >= 6 ? 3 : step >= 5 ? 2 : step >= 2 ? 1 : step >= 1 ? 0 : -1
-  const quals: [string, string, number][] = [
-    ['Fit', 'Ideal customer', 3],
-    ['Intent', 'Asked for pricing', 4],
-    ['Timing', 'This quarter', 5],
-  ]
+const SDR_QUALS: [string, string, number][] = [
+  ['Fit', 'Company size matches your target', 3],
+  ['Intent', 'Visited the pricing page twice', 4],
+  ['Timing', 'Budget planned for this quarter', 5],
+]
+const SDR_STAGES: [string, number][] = [
+  ['Prospect', 1],
+  ['Qualify', 2],
+  ['Follow-up', 5],
+  ['Book', 6],
+]
+
+function SDR({ step }: VP) {
+  const score = step >= 5 ? 86 : step >= 4 ? 68 : step >= 3 ? 34 : 0
+  const wire = useRef<SVGPathElement>(null)
   return (
-    <svg viewBox="0 0 420 300" className="bx bx--sdr" aria-hidden="true">
-      <defs>
-        <linearGradient id="sdr-ring" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#3de8ff" />
-          <stop offset="0.5" stopColor="#c6ff00" />
-          <stop offset="1" stopColor="#3de8ff" />
-        </linearGradient>
-        <radialGradient id="sdr-floor">
-          <stop offset="0" stopColor="#c6ff00" stopOpacity="0.28" />
-          <stop offset="1" stopColor="#c6ff00" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {/* pipeline breadcrumb */}
-      <g className="sdr-crumb" transform="translate(24 46)">
-        {['Prospect', 'Qualify', 'Follow-up', 'Book'].map((t, i) => (
-          <g key={t} transform={`translate(${i * 66} 0)`} className={i <= crumb ? (i === crumb ? 'is-now' : 'is-done') : ''}>
-            <circle r="3" cy="-3.5" />
-            <text x="8" className="bx-t bx-t--s">
-              {t}
-            </text>
-          </g>
-        ))}
-      </g>
-      <g className="sdr-par">
-        <ellipse cx="210" cy="214" rx="160" ry="44" fill="url(#sdr-floor)" className={`sdr-floor ${at(3)}`} />
-        {/* ring, back half (behind the lead) */}
-        <path d="M80,206 A130,34 0 0 1 340,206" className={`sdr-ring sdr-ring--back ${at(3)}`} />
-        <path d="M118,206 A92,22 0 0 1 302,206" className="sdr-ring sdr-ring--inner" />
-        {/* incoming signal path */}
-        <path id="sdr-in" d="M18,108 C90,96 150,128 210,172" className={`sdr-in ${at(1)}`} />
-        <circle r="5" className={`sdr-sig ${step >= 1 && step < 3 ? 'is-on' : ''} ${step >= 2 ? 'is-arrived' : ''}`} />
-        {/* lead profile */}
-        <g className={`sdr-lead ${at(2)} ${step >= 6 ? 'is-booked' : ''}`}>
-          <rect x="146" y="114" width="150" height="54" rx="14" className="bx-glass" />
-          <circle cx="170" cy="141" r="12" className="sdr-av" />
-          <text x="170" y="145" textAnchor="middle" className="bx-t bx-t--b sdr-av-t">
-            SL
-          </text>
-          <text x="190" y="137" className="bx-t bx-t--b">
-            Sample lead
-          </text>
-          <text x="190" y="152" className="bx-t bx-t--s">
-            Ops manager · Acme
-          </text>
-        </g>
-        {/* ring, front half */}
-        <path d="M80,206 A130,34 0 0 0 340,206" className={`sdr-ring sdr-ring--glow ${at(3)}`} />
-        <path d="M80,206 A130,34 0 0 0 340,206" stroke="url(#sdr-ring)" className={`sdr-ring sdr-ring--front ${at(3)}`} />
-        <ellipse cx="210" cy="206" rx="130" ry="34" pathLength={100} className={`sdr-sweep ${at(3)}`} />
-      </g>
-      {/* qualification indicators */}
-      {quals.map(([k, v, s], i) => {
-        const x = [96, 210, 324][i]
-        const y = [256, 262, 256][i]
-        return (
-          <g key={k} className={`sdr-q ${at(s)}`} transform={`translate(${x} ${y})`}>
-            <path d={`M0,-14 L${(210 - x) * 0.18},-26`} className="sdr-q__tie" />
-            <rect x="-34" y="-12" width="68" height="24" rx="12" className="sdr-q__pill" />
-            <circle cx="-20" r="4" className="sdr-q__dot" />
-            <text x="-10" y="4" className="bx-t">
-              {k}
-            </text>
-            <text y="26" textAnchor="middle" className={`bx-t bx-t--xs sdr-q__v ${selected ? 'is-shown' : ''}`}>
-              {v}
-            </text>
-          </g>
-        )
-      })}
-      {/* booking */}
-      <path d="M296,132 C318,126 324,100 336,90" className={`sdr-book-path ${at(6)}`} pathLength={1} />
-      <g className={`sdr-cal ${at(6)}`} transform="translate(300 18)">
-        <rect width="104" height="70" rx="12" className="bx-glass" />
-        <text x="12" y="19" className="bx-t bx-t--s">
-          Tue · sample
-        </text>
-        {['09:30', '10:00', '11:30'].map((t, i) => (
-          <g key={t} transform={`translate(10 ${26 + i * 13})`} className={i === 1 ? 'sdr-slot is-pick' : 'sdr-slot'}>
-            <rect width="84" height="11" rx="4" />
-            <text x="6" y="8.5" className="bx-t bx-t--xs">
-              {t}
-            </text>
-          </g>
-        ))}
-        <g className="sdr-ok" transform="translate(84 13)">
-          <circle r="7" />
-          <path d="m-3 0.3 2.2 2.2 4-4.4" />
-        </g>
-      </g>
-    </svg>
+    <div className={`v v-sdr ${step >= 6 ? 'is-booked' : ''}`}>
+      <ol className="sdr-stages">
+        {SDR_STAGES.map(([t, k], i) => {
+          const next = SDR_STAGES[i + 1]?.[1] ?? 99
+          return (
+            <li key={t} className={step >= next ? 'is-done' : step >= k ? 'is-now' : ''}>
+              <i />
+              <span>{t}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <svg className="sdr-wire" viewBox="0 0 40 120" preserveAspectRatio="none" aria-hidden="true">
+        <path ref={wire} d="M0,8 C24,8 16,60 40,60" />
+        <Packet path={wire} run={step === 1} dur={0.7} />
+      </svg>
+      <div className={`sdr-lead ui-raised ${on(step >= 1)}`}>
+        <div className="sdr-lead__head">
+          <span className="sdr-av">JL</span>
+          <span className="sdr-who">
+            <b>Jordan Lee</b>
+            <small>Ops manager · Acme Co.</small>
+          </span>
+          <span className="ui-tag">Inbound</span>
+        </div>
+        <div className={`sdr-lead__body ${on(step >= 2)}`}>
+          <div className="sdr-gauge">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="33" className="sdr-gauge__trk" />
+              <circle cx="40" cy="40" r="33" pathLength={100} className="sdr-gauge__val" style={{ strokeDashoffset: 100 - score }} />
+            </svg>
+            <span className="sdr-gauge__n">
+              <Roll v={score} />
+            </span>
+            <span className="sdr-gauge__k">Lead score</span>
+          </div>
+          <ul className="sdr-q">
+            {SDR_QUALS.map(([k, v, req]) => (
+              <li key={k} className={step >= req ? 'is-ok' : step === req - 1 && step >= 2 ? 'is-now' : ''}>
+                <span className="sdr-q__m">
+                  <G n="check" s={14} />
+                </span>
+                <span className="sdr-q__t">
+                  <b>{k}</b>
+                  <small>{v}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className={`sdr-book ui-float ${on(step >= 6)}`}>
+        <span className="sdr-book__ic">
+          <G n="cal" />
+        </span>
+        <span>
+          <b>Discovery call</b>
+          <small>Tue · 10:00</small>
+        </span>
+        <span className="sdr-book__ok">
+          <G n="check" s={14} />
+        </span>
+      </div>
+      <span className="v-sample">Sample lead</span>
+    </div>
   )
 }
 
 /* ---------------------------------------------------------------- 02 ContentBot */
+const WR_MODES: Record<string, { fmt: string; brief: string; title: string; lines: number[]; meters: [string, number][] }> = {
+  blog: {
+    fmt: 'Blog post',
+    brief: 'Spring offer · local bakery · friendly',
+    title: 'Five spring treats our regulars keep asking for',
+    lines: [100, 94, 72, 0, 100, 86],
+    meters: [
+      ['Readability', 82],
+      ['Tone match', 90],
+    ],
+  },
+  social: {
+    fmt: 'Social post',
+    brief: 'Weekend opening · upbeat · short',
+    title: 'Fresh bread from 7am this Saturday — come early',
+    lines: [100, 64, 0, 40],
+    meters: [
+      ['Length', 70],
+      ['Tone match', 88],
+    ],
+  },
+  email: {
+    fmt: 'Email',
+    brief: 'Loyalty offer · warm · one call to action',
+    title: 'A little thank-you for being a regular',
+    lines: [100, 92, 80, 0, 56],
+    meters: [
+      ['Clarity', 84],
+      ['Tone match', 86],
+    ],
+  },
+}
+const WR_STEPS = ['Brief', 'Outline', 'Draft', 'Tone', 'Ready']
+
 function Writer({ step, variant }: VP) {
-  const at = atF(step)
-  const mode = CONTENT_MODES[variant] ?? CONTENT_MODES.blog
-  let y = 48
-  const blocks = mode.blocks.map((b, i) => {
-    const h = { h: 12, l: 6, s: 6, img: 50, sq: 104, tags: 16, btn: 22, subj: 14 }[b]
-    const el = { b, y, h, i }
-    y += h + (b === 'l' || b === 's' ? 8 : 12)
-    return el
-  })
-  const stages: [string, number][] = [
-    ['Brief', 1],
-    ['Draft', 2],
-    ['Review', 4],
-    ['Ready', 5],
-  ]
+  const m = WR_MODES[variant] ?? WR_MODES.blog
   return (
-    <svg viewBox="0 0 420 300" className={`bx bx--writer ${step >= 3 ? 'is-refined' : ''}`} aria-hidden="true">
-      <defs>
-        <linearGradient id="wr-img" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3de8ff" stopOpacity="0.28" />
-          <stop offset="1" stopColor="#c6ff00" stopOpacity="0.18" />
-        </linearGradient>
-      </defs>
-      <g className="wr-doc" transform="translate(30 30)">
-        <rect width="262" height="246" rx="16" className="bx-glass bx-glass--hi" />
-        <path d="M0,30 H262" className="bx-hair" />
-        {[14, 26, 38].map((x) => (
-          <circle key={x} cx={x} cy="15" r="3.2" className="wr-dot" />
-        ))}
-        <text x="52" y="19" className="bx-t bx-t--s">
-          {mode.title} · draft
-        </text>
-        <g className={`wr-ready ${at(5)}`} transform="translate(204 15)">
-          <rect x="-4" y="-9" width="52" height="18" rx="9" />
-          <text x="22" y="4" textAnchor="middle" className="bx-t bx-t--xs">
-            Ready
-          </text>
-        </g>
-        {blocks.map(({ b, y: by, h, i }) => {
-          const cls = `wr-b wr-b--${b} ${at(2)}`
-          const st = { transitionDelay: `${i * 90}ms` }
-          if (b === 'h') return <rect key={i} x="18" y={by} width="150" height={h} rx="4" className={cls} style={st} />
-          if (b === 'l') return <rect key={i} x="18" y={by} width="224" height={h} rx="3" className={cls} style={st} />
-          if (b === 's') return <rect key={i} x="18" y={by} width="140" height={h} rx="3" className={cls} style={st} />
-          if (b === 'img') return <rect key={i} x="18" y={by} width="226" height={h} rx="9" fill="url(#wr-img)" className={cls} style={st} />
-          if (b === 'sq') return <rect key={i} x="18" y={by} width="226" height={h} rx="10" fill="url(#wr-img)" className={cls} style={st} />
-          if (b === 'btn') return <rect key={i} x="18" y={by} width="92" height={h} rx="11" className={cls} style={st} />
-          if (b === 'subj')
-            return (
-              <g key={i} className={cls} style={st}>
-                <text x="18" y={by + 10} className="bx-t bx-t--s">
-                  Subject
-                </text>
-                <rect x="66" y={by + 3} width="150" height="7" rx="3" className="wr-b--l" />
-              </g>
-            )
-          return (
-            <g key={i} className={cls} style={st}>
-              {['#launch', '#local', '#tips'].map((t, k) => (
-                <g key={t} transform={`translate(${18 + k * 62} ${by})`}>
-                  <rect width="54" height="16" rx="8" className="wr-tag" />
-                  <text x="27" y="11.5" textAnchor="middle" className="bx-t bx-t--xs">
-                    {t}
-                  </text>
-                </g>
-              ))}
-            </g>
-          )
-        })}
-        <rect x="18" y={Math.min(y, 230)} width="2" height="10" className="wr-caret" />
-        <rect x="0" y="34" width="262" height="3" className={`wr-scan ${step === 3 ? 'is-on' : ''}`} />
-      </g>
-      {/* brief chip */}
-      <g className={`wr-brief ${at(1)} ${step >= 2 ? 'is-used' : ''}`} transform="translate(300 14)">
-        <rect width="114" height="26" rx="13" className="bx-glass" />
-        <text x="57" y="17" textAnchor="middle" className="bx-t bx-t--s">
-          Brief · spring launch
-        </text>
-      </g>
-      {/* editorial pipeline */}
-      <g transform="translate(318 66)">
-        <path d="M6,0 V126" className="bx-hair" />
-        {stages.map(([t, s], i) => (
-          <g key={t} transform={`translate(0 ${i * 42})`} className={`wr-stage ${at(s)}`}>
-            <circle cx="6" r="6" />
-            <text x="20" y="4" className="bx-t">
-              {t}
-            </text>
-          </g>
-        ))}
-      </g>
-      {/* tone control */}
-      <g transform="translate(318 222)" className={`wr-tone ${at(4)}`}>
-        <text y="0" className="bx-t bx-t--s">
-          Tone
-        </text>
-        <rect y="10" width="84" height="4" rx="2" className="wr-tone__track" />
-        <circle cy="12" r="6" className="wr-tone__knob" />
-        <text y="32" className="bx-t bx-t--xs">
-          {mode.tone[0]}
-        </text>
-        <text x="84" y="32" textAnchor="end" className="bx-t bx-t--xs wr-tone__to">
-          {mode.tone[1]}
-        </text>
-      </g>
-    </svg>
+    <div className={`v v-wr ${step >= 5 ? 'is-ready' : ''}`}>
+      <div className="wr-win ui-raised">
+        <div className="wr-bar">
+          <span className="wr-fmt">
+            <G n="doc" s={14} /> {m.fmt}
+          </span>
+          <ol className="wr-steps" aria-hidden="true">
+            {WR_STEPS.map((t, i) => (
+              <li key={t} className={step > i + 1 || step >= 5 ? 'is-done' : step === i + 1 ? 'is-now' : ''} title={t} />
+            ))}
+          </ol>
+        </div>
+        <div className={`wr-brief ${on(step >= 1)}`}>
+          <span>Brief</span> {m.brief}
+        </div>
+        <div className="wr-page">
+          <h4 className="wr-title">
+            <Words text={m.title} run={step >= 2} gap={55} />
+            <i className={`wr-caret ${step >= 2 && step < 5 ? 'is-on' : ''}`} />
+          </h4>
+          <div className="wr-lines">
+            {m.lines.map((w, i) =>
+              w === 0 ? <span key={i} className="wr-gap" /> : <span key={i} className={`wr-ln ${on(step >= 3)}`} style={{ width: `${w}%`, transitionDelay: `${i * 90}ms` }} />,
+            )}
+          </div>
+        </div>
+        <div className="wr-foot">
+          {m.meters.map(([label, val]) => (
+            <span key={label} className="wr-meter">
+              <small>{label}</small>
+              <span className="wr-meter__trk">
+                <span style={{ transform: `scaleX(${step >= 4 ? val / 100 : 0})` }} />
+              </span>
+            </span>
+          ))}
+          <span className={`wr-ready ${on(step >= 5)}`}>
+            <G n="check" s={14} /> Ready to publish
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }
 
 /* ---------------------------------------------------------------- 03 ResearchBot */
-function Intel({ step, variant }: VP) {
-  const at = atF(step)
-  const cat = RESEARCH[variant] ?? RESEARCH.market
-  const C = { x: 210, y: 122 }
-  const nodes = RESEARCH_NODES.map((n, i) => {
-    const a = -Math.PI / 2 + (i / RESEARCH_NODES.length) * Math.PI * 2 + 0.2
-    return { ...n, i, x: C.x + Math.cos(a) * 160, y: C.y + Math.sin(a) * 86 }
-  })
+const IN_SOURCES = [
+  { t: 'Industry report', g: 'doc', c: 'market', x: 0, y: 0, f: 'Category demand up across two regions' },
+  { t: 'Pricing pages', g: 'tag', c: 'competitors', x: 0, y: 1, f: 'Two rivals added online booking' },
+  { t: 'Local news', g: 'news', c: 'news', x: 0, y: 2, f: 'New licensing rule from next quarter' },
+  { t: 'Search trends', g: 'search', c: 'market', x: 1, y: 0, f: 'Searches for the service are rising' },
+  { t: 'Reviews', g: 'star', c: 'competitors', x: 1, y: 1, f: 'Wait times are the top complaint' },
+  { t: 'Regulators', g: 'shield', c: 'news', x: 1, y: 2, f: 'Guidance published for operators' },
+]
+const IN_INSIGHTS: Record<string, string> = {
+  market: 'Demand signals are rising in two service areas.',
+  competitors: 'Two competitors now offer online booking.',
+  news: 'New local regulations take effect next quarter.',
+}
+
+function Intel({ step, variant, selected, node, onNode }: VP) {
+  const cat = variant in IN_INSIGHTS ? variant : 'market'
+  const wireRefs = useMemo(() => IN_SOURCES.map(() => createRef<SVGPathElement>()), [])
+  const pathD = (s: (typeof IN_SOURCES)[number]) => {
+    const ty = 30 + s.y * 68
+    return s.x === 0 ? `M128,${ty} C170,${ty} 160,98 178,98` : `M272,${ty} C230,${ty} 240,98 222,98`
+  }
+  const rel = (s: (typeof IN_SOURCES)[number]) => s.c === cat
+  const count = IN_SOURCES.filter(rel).length
   return (
-    <svg viewBox="0 0 420 300" className="bx bx--intel" aria-hidden="true">
-      <defs>
-        <radialGradient id="in-scan-g" cx="210" cy="122" r="170" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#3de8ff" stopOpacity="0.22" />
-          <stop offset="0.7" stopColor="#3de8ff" stopOpacity="0.05" />
-          <stop offset="1" stopColor="#3de8ff" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="in-core">
-          <stop offset="0" stopColor="#f4ffd0" />
-          <stop offset="0.4" stopColor="#c6ff00" stopOpacity="0.8" />
-          <stop offset="1" stopColor="#c6ff00" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <ellipse cx={C.x} cy={C.y} rx="160" ry="86" className="bx-hair in-orbit" />
-      <ellipse cx={C.x} cy={C.y} rx="96" ry="52" className="bx-hair in-orbit" />
-      {/* scanning beam (idle sweep; brighter while scanning) */}
-      <g className={`in-scan ${step === 2 ? 'is-hot' : ''}`} style={{ transformOrigin: `${C.x}px ${C.y}px` }}>
-        <path d={`M${C.x},${C.y} L${C.x + 168},${C.y - 30} A168,90 0 0 1 ${C.x + 168},${C.y + 30} Z`} className="in-scan__fill" />
-      </g>
-      {nodes.map((n) => {
-        const rel = cat.nodes.includes(n.i)
-        const mx = (n.x + C.x) / 2 + (n.y - C.y) * 0.25
-        const my = (n.y + C.y) / 2 - (n.x - C.x) * 0.12
-        return (
-          <g key={n.i} className={`in-node ${at(1)} ${rel && step >= 3 ? 'is-rel' : ''} ${!rel && step >= 3 ? 'is-quiet' : ''}`} style={{ transitionDelay: `${n.i * 50}ms` }}>
-            <path d={`M${n.x},${n.y} Q${mx},${my} ${C.x},${C.y}`} pathLength={1} className={`in-link ${rel && step >= 4 ? 'is-on' : ''}`} />
-            <circle cx={n.x} cy={n.y} r="5.5" className="in-dot" />
-            <text x={n.x} y={n.y + (n.y > C.y ? 18 : -10)} textAnchor="middle" className="bx-t bx-t--xs">
-              {n.t}
-            </text>
-          </g>
-        )
-      })}
-      <circle cx={C.x} cy={C.y} r="30" fill="url(#in-core)" className={`in-core ${at(4)}`} />
-      <circle cx={C.x} cy={C.y} r="13" className="in-core__ring" />
-      <circle cx={C.x} cy={C.y} r="4" className="in-core__dot" />
-      <g className={`in-card ${at(5)}`} transform="translate(46 232)">
-        <rect width="328" height="54" rx="14" className="bx-glass bx-glass--lime" />
-        <text x="16" y="21" className="bx-t bx-t--lime">
-          Insight · 3 sources
-        </text>
-        <text x="16" y="39" className="bx-t">
-          {cat.insight}
-        </text>
-        <text x="312" y="21" textAnchor="end" className="bx-t bx-t--xs">
-          sample
-        </text>
-      </g>
-    </svg>
+    <div className={`v v-in ${step === 2 ? 'is-scan' : ''} ${step >= 3 ? 'is-sorted' : ''} ${step >= 4 ? 'is-linked' : ''}`}>
+      <div className="in-net">
+        <svg className="in-wires" viewBox="0 0 400 196" aria-hidden="true">
+          {IN_SOURCES.map((s, i) => (
+            <g key={s.t}>
+              <path d={pathD(s)} className={`in-w ${on(step >= 1)} ${rel(s) && step >= 4 ? 'is-hot' : ''} ${!rel(s) && step >= 3 ? 'is-quiet' : ''}`} />
+              <path ref={wireRefs[i]} d={pathD(s)} className="in-w in-w--ghost" />
+              {rel(s) && <Packet path={wireRefs[i]} run={step === 4} dur={0.8} delay={i * 0.12} r={3} />}
+            </g>
+          ))}
+        </svg>
+        <div className={`in-hub ${on(step >= 1)}`}>
+          <span className="in-hub__ring" />
+          <span className="in-hub__core">
+            <G n="flow" />
+          </span>
+        </div>
+        {IN_SOURCES.map((s, i) => (
+          <button
+            key={s.t}
+            type="button"
+            tabIndex={selected ? 0 : -1}
+            aria-hidden={!selected}
+            className={`in-src in-src--${s.x ? 'r' : 'l'} ${on(step >= 1)} ${rel(s) && step >= 3 ? 'is-rel' : ''} ${!rel(s) && step >= 3 ? 'is-quiet' : ''} ${node === i ? 'is-picked' : ''}`}
+            style={{ top: `${((30 + s.y * 68) / 196) * 100}%`, transitionDelay: `${(s.y * 2 + s.x) * 70}ms` }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onNode(node === i ? -1 : i)
+            }}
+          >
+            <G n={s.g} s={14} />
+            <span>{s.t}</span>
+            {node === i && <em className="in-pop">{s.f}</em>}
+          </button>
+        ))}
+      </div>
+      <div className={`in-card ui-raised ${on(step >= 5)}`}>
+        <span className="in-card__k">
+          Insight <i>· {count} sources</i>
+        </span>
+        <Words text={IN_INSIGHTS[cat]} run={step >= 5} gap={45} className="in-card__t" />
+      </div>
+    </div>
   )
 }
 
