@@ -76,9 +76,9 @@ export default function Workflow() {
                   <Glyph name={s.icon} size={20} />
                 </span>
                 <span className="wf-card__title">{s.title}</span>
-                <span className="wf-card__desc">{s.desc}</span>
-                <span className="wf-card__state" aria-hidden="true">
-                  {i === current ? 'Showing' : 'Preview'}
+                <span className="wf-card__go" aria-hidden="true">›</span>
+                <span className="wf-card__more">
+                  <span className="wf-card__desc">{s.desc}</span>
                 </span>
               </button>
             ))}

@@ -301,8 +301,6 @@ export default function WorkflowEngine({ scenario, reduced }: Props) {
 
   const shown = selected ?? active
   const runStep = active >= 0 && active <= 4 ? active : null
-  const statusText =
-    shown >= 0 && shown <= 4 ? scenario.steps[shown].status : shown === 5 ? 'Workflow complete' : 'Waiting for a trigger…'
   const emphasis = selected ?? hover // links touching this node are emphasised
   const linkClass = (i: number) => (emphasis !== null && (i === emphasis - 1 || i === emphasis) ? 'is-emph' : '')
 
@@ -311,28 +309,17 @@ export default function WorkflowEngine({ scenario, reduced }: Props) {
       <div className="engine__head">
         <span className={`engine__live ${selected !== null ? 'is-paused' : ''}`}>
           <span className="engine__live-dot" aria-hidden="true" />
-          {reduced ? 'Pipeline overview' : selected !== null ? 'Paused · inspecting' : 'Live pipeline preview'}
+          {reduced ? 'Pipeline overview' : selected !== null ? 'Paused · inspecting' : 'Live run'}
         </span>
-        <span className="engine__demo">Illustrative demo</span>
+        <span className="engine__demo">Sample data</span>
       </div>
 
       <div className="engine__title">
         <p className="engine__scenario" key={`sc-${scenario.id}`}>
           {scenario.title}
         </p>
-        <p className={`engine__status ${working && selected === null ? 'is-working' : ''}`} aria-hidden="true" key={`st-${scenario.id}-${shown}-${working}`}>
-          {working && selected === null ? (
-            <span className="engine__thinking">
-              {shown === 1 ? 'AI is analysing' : 'Working'}
-              <span className="engine__dots" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-            </span>
-          ) : (
-            statusText
-          )}
+        <p className="engine__caption">
+          {selected !== null ? 'Paused on this stage — click Resume or another stage.' : 'Select any stage to pause the run and inspect it.'}
         </p>
       </div>
 
@@ -409,9 +396,6 @@ export default function WorkflowEngine({ scenario, reduced }: Props) {
                 </button>
                 <span className="node__text">
                   <span className="node__name">{s.name}</span>
-                  <span className="node__label" key={scenario.id}>
-                    {scenario.steps[i].label}
-                  </span>
                 </span>
               </li>
             )
@@ -419,28 +403,53 @@ export default function WorkflowEngine({ scenario, reduced }: Props) {
         </ol>
       </div>
 
-      {/* contextual detail: always occupies the same space (no layout shift) */}
-      <div id="wf-detail" className={`engine__detail ${selected !== null ? 'is-on' : ''}`} aria-live="polite">
-        {selected !== null ? (
-          <>
-            <span className="engine__detail-index">{String(selected + 1).padStart(2, '0')}</span>
-            <span className="engine__detail-body">
-              <span className="engine__detail-name">
-                {STAGES[selected].name} <em>· {scenario.steps[selected].label}</em>
+      <ol id="wf-detail" className="runlog" aria-label="Workflow run stages">
+        {STAGES.map((s, i) => {
+          const isSel = selected === i
+          const isDone = selected !== null ? i < selected : i < active || active === 5
+          const isAct = selected === null && i === active
+          const rowCls = isSel ? 'is-selected' : isDone ? 'is-done' : isAct ? 'is-active' : 'is-pending'
+          const chipState = isSel ? 'selected' : isDone ? 'done' : isAct ? 'active' : 'pending'
+          return (
+            <li
+              key={s.id}
+              className={`runlog__row ${rowCls}`}
+              onClick={() => select(i)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  select(i)
+                }
+              }}
+            >
+              <span className="runlog__mark" aria-hidden="true">
+                <span className="runlog__num">{String(i + 1).padStart(2, '0')}</span>
+                <span className="runlog__spin" />
+                <svg className="runlog__tick" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 12.5 4 4 8-9" />
+                </svg>
               </span>
-              <span className="engine__detail-text">{scenario.steps[selected].status}.</span>
-            </span>
-            {!reduced && (
-              <button type="button" className="engine__resume" onClick={resume}>
-                <span className="engine__resume-icon" aria-hidden="true" />
-                Resume
-              </button>
-            )}
-          </>
-        ) : (
-          <span className="engine__hint">{reduced ? 'Select a stage to read what happens there.' : 'Select any stage to pause the run and inspect it.'}</span>
-        )}
-      </div>
+              <span className="runlog__body">
+                <span className="runlog__name">
+                  {s.name}
+                  <em key={`${scenario.id}-${i}-l`}>{scenario.steps[i].label}</em>
+                </span>
+                <span className="runlog__status" key={`${scenario.id}-${i}-s`}>
+                  {scenario.steps[i].status}
+                </span>
+              </span>
+              <span className="runlog__chip" data-state={chipState}>
+                <span data-k="pending">Queued</span>
+                <span data-k="active">{i === 1 ? 'Analysing' : 'Running'}</span>
+                <span data-k="done">Done</span>
+                <span data-k="selected">Inspecting</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
 
       <div className="engine__foot">
         <div className="engine__systems" aria-label="Connected systems in this example">
@@ -451,24 +460,25 @@ export default function WorkflowEngine({ scenario, reduced }: Props) {
           ))}
         </div>
         <div className="engine__result">
-          <span className="engine__done" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m6 12.5 4 4 8-9" />
-            </svg>
-          </span>
-          <span className="engine__step-count">
-            {selected !== null ? `Step ${selected + 1} of 5` : shown === 5 ? 'Run complete' : runStep !== null ? `Step ${runStep + 1} of 5` : 'Starting run'}
-          </span>
+          {selected !== null && !reduced ? (
+            <button type="button" className="engine__resume" onClick={resume}>
+              <span className="engine__resume-icon" aria-hidden="true" />
+              Resume
+            </button>
+          ) : (
+            <>
+              <span className="engine__done" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 12.5 4 4 8-9" />
+                </svg>
+              </span>
+              <span className="engine__step-count">
+                {selected !== null ? `Step ${selected + 1} of 5` : shown === 5 ? 'Run complete' : runStep !== null ? `Step ${runStep + 1} of 5` : 'Starting run'}
+              </span>
+            </>
+          )}
         </div>
       </div>
-
-      <ol className={reduced ? 'engine__list' : 'sr-only'}>
-        {STAGES.map((s, i) => (
-          <li key={s.id}>
-            <strong>{s.name}:</strong> {scenario.steps[i].label}. {scenario.steps[i].status}.
-          </li>
-        ))}
-      </ol>
     </div>
   )
 }

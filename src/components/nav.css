@@ -31,7 +31,7 @@
   box-shadow: var(--nav-bar-shadow-scrolled);
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
-  opacity: 0;
+  opacity: 0.85;
   transition: opacity 0.45s var(--ease-out);
 }
 .nav.is-scrolled .nav__inner::before,

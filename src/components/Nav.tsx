@@ -209,11 +209,11 @@ export default function Nav() {
           <a className="nav__login" href="/login" onClick={(e) => onExternalRoute(e, 'Login')}>
             Login
           </a>
-          <ThemeToggle className="nav__tt nav__tt--full" />
-          <ThemeToggle compact className="nav__tt nav__tt--compact" />
           <Cta size="sm" className="nav__cta" href="/analyze" data-magnetic onClick={(e) => onExternalRoute(e, 'Analyze free')}>
             Analyze free <IconArrow />
           </Cta>
+          <ThemeToggle className="nav__tt nav__tt--full" />
+          <ThemeToggle compact className="nav__tt nav__tt--compact" />
           <button
             ref={btnRef}
             type="button"
