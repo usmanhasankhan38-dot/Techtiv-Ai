@@ -1,7 +1,7 @@
-import { createRef, useEffect, useMemo, useRef } from 'react'
+import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import type { AgentId } from '../agenticData'
-import { FINANCE, LEGAL, OPS_NODES, SUPPORT } from './bentoData'
+import { LEGAL, OPS_NODES } from './bentoData'
 
 const rm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const on = (b: boolean) => (b ? 'is-on' : '')
@@ -44,6 +44,14 @@ function G({ n, s = 16 }: { n: string; s?: number }) {
     ),
     star: <path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" />,
     shield: <path d="M8 2.2 13 4.4v3.8c0 3-2 5.2-5 6.2-3-1-5-3.2-5-6.2V4.4z" />,
+    user: (
+      <>
+        <circle cx="8" cy="5.5" r="2.5" />
+        <path d="M3.2 13.5c1-2.3 2.7-3.3 4.8-3.3s3.8 1 4.8 3.3" />
+      </>
+    ),
+    send: <path d="m14 2-6 6M14 2l-4 12-2.2-5.8L2 6z" />,
+    chart: <path d="M2.5 12.5 6 8.5l3 2.5 4.5-6" />,
   }
   return (
     <svg className="g" viewBox="0 0 16 16" width={s} height={s} aria-hidden="true">
@@ -125,6 +133,25 @@ function Packet({ path, run, dur = 0.9, delay = 0, r = 3.5 }: { path: React.RefO
     }
   }, [run, path, dur, delay])
   return <circle ref={ref} r={r} opacity="0" className="pk" />
+}
+
+function useDraw(path: React.RefObject<SVGPathElement | null>, run: boolean, dur = 1.1, delay = 0) {
+  useLayoutEffect(() => {
+    const el = path.current
+    if (!el) return
+    if (!run) {
+      gsap.set(el, { strokeDasharray: 1, strokeDashoffset: 1 })
+      return
+    }
+    if (rm()) {
+      gsap.set(el, { strokeDasharray: 1, strokeDashoffset: 0 })
+      return
+    }
+    const tw = gsap.fromTo(el, { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: dur, delay, ease: 'power2.inOut' })
+    return () => {
+      tw.progress(1).kill()
+    }
+  }, [run, path, dur, delay])
 }
 
 export type VP = { step: number; N: number; variant: string; selected: boolean; compact: boolean; node: number; onNode: (i: number) => void }
@@ -369,90 +396,140 @@ function Intel({ step, variant, selected, node, onNode }: VP) {
 }
 
 /* ---------------------------------------------------------------- 04 SupportGenie (wide) */
-function Support({ step, variant, compact }: VP) {
-  const at = atF(step)
-  const s = SUPPORT[variant] ?? SUPPORT.general
-  const esc = variant === 'escalation'
-  return (
-    <svg viewBox={compact ? '0 0 440 540' : '0 0 880 300'} className="bx bx--support" aria-hidden="true">
-      {/* panel A: understand the inquiry */}
-      <g className={`sp-msg ${at(1)}`} transform="translate(26 34)">
-        <circle cx="16" cy="18" r="14" className="sp-av" />
-        <text x="16" y="22" textAnchor="middle" className="bx-t bx-t--b">
-          C
-        </text>
-        <foreignObject x="38" y="0" width="250" height="60">
-          <div className="sp-bubble">{s.msg}</div>
-        </foreignObject>
-      </g>
-      <path d="M90,100 C90,124 90,128 104,140" className={`sp-flow ${at(2)}`} pathLength={1} />
-      <g className={`sp-intent ${at(2)}`} transform="translate(62 140)">
-        <rect width="196" height="30" rx="15" className={`bx-glass ${esc ? 'bx-glass--lime' : ''}`} />
-        <circle cx="16" cy="15" r="5" className="sp-intent__dot" />
-        <text x="30" y="19.5" className="bx-t">
-          Intent · <tspan className={esc ? 'bx-t--lime' : 'bx-t--cyan'}>{s.intent}</tspan>
-        </text>
-      </g>
-      <path d="M160,170 C160,196 190,200 210,206" className={`sp-flow ${at(3)}`} pathLength={1} />
-      <g className={`sp-kb ${at(3)}`} transform="translate(196 196)">
-        <rect width="224" height="62" rx="14" className="bx-glass" />
-        <path d="M18,16 h14 l6,6 v18 h-20 z" className="sp-kb__doc" />
-        <text x="50" y="27" className="bx-t bx-t--b">
-          {s.kb}
-        </text>
-        <text x="50" y="44" className="bx-t bx-t--xs">
-          Knowledge base · sample
-        </text>
-      </g>
-      {/* hand-off between panels */}
-      {compact ? <path d="M196,227 C70,227 40,300 40,410" className={`sp-flow ${at(4)}`} pathLength={1} /> : <path d="M420,227 C452,227 446,160 474,160" className={`sp-flow ${at(4)}`} pathLength={1} />}
+const SP_MODES: Record<string, { msg: string; intent: string; kb: string; out: string; end: string }> = {
+  general: {
+    msg: 'How do I move my booking to Thursday?',
+    intent: 'Booking change',
+    kb: 'Help article · Rescheduling',
+    out: 'You can move it from the link in your confirmation email — I’ve added the steps below.',
+    end: 'Resolved',
+  },
+  escalation: {
+    msg: 'I was charged twice and need this fixed today.',
+    intent: 'Billing dispute · urgent',
+    kb: 'Billing policy · Duplicate charges',
+    out: 'Handed to the billing team with the order and payment history attached.',
+    end: 'Assigned',
+  },
+}
 
-      {/* panel B: answer or escalate */}
-      <g transform={compact ? 'translate(-434 250)' : undefined}>
-        <circle cx="474" cy="160" r="6" className={`sp-fork ${at(4)}`} />
-        <path d="M474,160 C510,160 510,86 548,86" className={`sp-branch ${!esc && step >= 4 ? 'is-on' : ''} ${esc ? 'is-quiet' : ''}`} pathLength={1} />
-        <path d="M474,160 C510,160 510,226 548,226" className={`sp-branch ${esc && step >= 4 ? 'is-on' : ''} ${!esc ? 'is-quiet' : ''}`} pathLength={1} />
-        <g className={`sp-lane ${!esc ? 'is-active' : 'is-quiet'} ${!esc ? at(4) : ''}`} transform="translate(548 40)">
-          <rect width="300" height="92" rx="16" className="bx-glass bx-glass--hi" />
-          <text x="16" y="22" className="bx-t bx-t--cyan">
-            Suggested reply
-          </text>
-          <foreignObject x="16" y="30" width="270" height="40">
-            <div className="sp-reply">{SUPPORT.general.out}</div>
-          </foreignObject>
-          <text x="16" y="80" className={`bx-t bx-t--xs sp-approve ${!esc && step >= 5 ? 'is-on' : ''}`}>
-            {!esc && step >= 5 ? 'Approved by your agent' : 'Waiting for agent approval'}
-          </text>
-        </g>
-        <g className={`sp-lane ${esc ? 'is-active' : 'is-quiet'} ${esc ? at(4) : ''}`} transform="translate(548 180)">
-          <rect width="300" height="92" rx="16" className="bx-glass bx-glass--hi" />
-          <circle cx="24" cy="22" r="9" className="sp-person" />
-          <path d="M20.5 21.5a3.5 3.5 0 1 1 7 0M17.5 28c1.5-2.4 3.7-3.4 6.5-3.4s5 1 6.5 3.4" className="sp-person__g" transform="translate(0 -3)" />
-          <text x="42" y="26" className="bx-t bx-t--lime">
-            Escalate to a person
-          </text>
-          <foreignObject x="16" y="38" width="270" height="40">
-            <div className="sp-reply">{SUPPORT.escalation.out}</div>
-          </foreignObject>
-        </g>
-        <g className={`sp-done ${at(6)}`} transform={esc ? 'translate(790 194)' : 'translate(790 54)'}>
-          <rect x="-34" y="-12" width="76" height="24" rx="12" />
-          <path d="m-22 0.4 3 3 5.6-6" />
-          <text x="-8" y="4.5" className="bx-t bx-t--xs">
-            {s.end}
-          </text>
-        </g>
-      </g>
-    </svg>
+function Support({ step, variant, compact }: VP) {
+  const s = SP_MODES[variant] ?? SP_MODES.general
+  const esc = variant === 'escalation'
+  const status = step >= 6 ? (esc ? 'Assigned' : 'Resolved') : step >= 1 ? 'Open' : 'New'
+  const owner = esc ? (step >= 5 ? 'Billing team' : 'AI agent') : step >= 5 ? 'Sam (approved)' : 'AI agent'
+  const rows: [string, string, number][] = [
+    ['Intent', step >= 2 ? s.intent : '—', 2],
+    ['Priority', step >= 2 ? (esc ? 'Urgent' : 'Normal') : '—', 2],
+    ['Source', step >= 3 ? s.kb.split(' · ')[1] : '—', 3],
+    ['Owner', owner, 5],
+  ]
+  return (
+    <div className={`v v-sp ${esc ? 'is-esc' : ''} ${compact ? 'is-compact' : ''}`}>
+      <div className="sp-win ui-raised">
+        <div className="sp-chrome">
+          <span className="sp-lights">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="sp-chrome__t">Support inbox</span>
+          <span className="ui-tag">Sample</span>
+        </div>
+        <div className="sp-body">
+          <div className="sp-thread">
+            <div className={`sp-msg ${on(step >= 1)}`}>
+              <span className="sp-av">{esc ? 'TK' : 'MR'}</span>
+              <div>
+                <small>{esc ? 'Tom K.' : 'Maya R.'} · via chat · just now</small>
+                <p className="sp-bubble">{s.msg}</p>
+                <span className={`sp-intent ${on(step >= 2)}`}>
+                  <i /> Intent detected · <b>{s.intent}</b>
+                </span>
+              </div>
+            </div>
+            <div className={`sp-kb ${on(step >= 3)}`}>
+              <G n="doc" />
+              <span>
+                <b>{s.kb}</b>
+                <small>Knowledge base · matched to this request</small>
+              </span>
+            </div>
+            <div className={`sp-draft ${on(step >= 4)}`}>
+              <small className="sp-draft__k">{esc ? 'Hand-off note' : 'Suggested reply'} · drafted by AI</small>
+              <p>
+                <Words text={s.out} run={step >= 4} gap={34} />
+              </p>
+              <div className="sp-draft__act">
+                <span className={`sp-btn ${step >= 5 ? 'is-done' : ''}`}>
+                  <G n={step >= 5 ? 'check' : esc ? 'user' : 'send'} s={14} />
+                  <span>{esc ? (step >= 5 ? 'Routed to a person' : 'Route to billing') : step >= 5 ? 'Sent' : 'Approve & send'}</span>
+                </span>
+                <small>{esc ? 'A person takes it from here' : 'A person approves before it sends'}</small>
+              </div>
+            </div>
+          </div>
+          <aside className="sp-side">
+            <div className="sp-side__h">
+              <small>Ticket</small>
+              <span className={`sp-status is-${status.toLowerCase()}`}>
+                <i />
+                {status}
+              </span>
+            </div>
+            <dl>
+              {rows.map(([k, val, req]) => (
+                <div key={k} className={step >= req ? 'is-set' : ''}>
+                  <dt>{k}</dt>
+                  <dd key={String(val)}>{val}</dd>
+                </div>
+              ))}
+            </dl>
+            <ol className="sp-trail">
+              {['Received', 'Understood', 'Answer found', esc ? 'Handed off' : 'Replied'].map((t, i) => (
+                <li key={t} className={step >= [1, 2, 3, 5][i] ? 'is-on' : ''}>
+                  {t}
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
+      </div>
+    </div>
   )
 }
 
 /* ---------------------------------------------------------------- 05 FinanceAI */
-function CFO({ step, variant }: VP) {
-  const at = atF(step)
-  const f = FINANCE[variant] ?? FINANCE.revenue
-  const X = (i: number) => 44 + i * 24.4
-  const Y = (v: number) => 226 - v * 1.55
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const CF_MODES: Record<string, { label: string; data: number[]; fc: number[]; insight: string; delta: string }> = {
+  revenue: {
+    label: 'Revenue',
+    data: [42, 45, 44, 50, 52, 49, 56, 60, 58, 63, 67, 70],
+    fc: [72, 75, 79],
+    insight: 'Strongest growth in the last quarter',
+    delta: '+11% vs prior quarter',
+  },
+  expenses: {
+    label: 'Expenses',
+    data: [38, 39, 41, 40, 44, 43, 45, 47, 46, 48, 47, 49],
+    fc: [50, 50, 51],
+    insight: 'Software spend is the fastest-growing line',
+    delta: '+4% vs prior quarter',
+  },
+  forecast: {
+    label: 'Forecast',
+    data: [42, 45, 44, 50, 52, 49, 56, 60, 58, 63, 67, 70],
+    fc: [74, 79, 85],
+    insight: 'Projection assumes current growth continues',
+    delta: 'Range shown as shaded band',
+  },
+}
+
+function CFO({ step, variant, selected }: VP) {
+  const f = CF_MODES[variant] ?? CF_MODES.revenue
+  const bars = variant === 'expenses'
+  const X = (i: number) => 8 + (344 / 14) * i
+  const Y = (v: number) => 182 - ((v - 30) / 60) * 166
   const pts = f.data.map((v, i) => [X(i), Y(v)] as const)
   const smooth = (p: readonly (readonly [number, number])[]) => {
     let d = `M${p[0][0]},${p[0][1]}`
@@ -467,66 +544,97 @@ function CFO({ step, variant }: VP) {
   }
   const line = smooth(pts)
   const last = pts[pts.length - 1]
-  const fcPts = [last, ...f.fc.map((v, i) => [X(12 + i), Y(v)] as const)]
-  const fcLine = smooth(fcPts)
-  const band = `M${last[0]},${last[1]} ${f.fc.map((v, i) => `L${X(12 + i)},${Y(v + 4 + i * 3)}`).join(' ')} ${f.fc
-    .map((_, i) => `L${X(14 - i)},${Y(f.fc[2 - i] - 4 - (2 - i) * 3)}`)
+  const fcLine = smooth([last, ...f.fc.map((v, i) => [X(12 + i), Y(v)] as const)])
+  const band = `M${last[0]},${last[1]} ${f.fc.map((v, i) => `L${X(12 + i)},${Y(v + 3 + i * 2.5)}`).join(' ')} ${[...f.fc]
+    .reverse()
+    .map((v, i) => `L${X(14 - i)},${Y(v - 3 - (2 - i) * 2.5)}`)
     .join(' ')} Z`
   const peak = f.data.indexOf(Math.max(...f.data))
+  const [hoverIdx, setHoverIdx] = useState(-1)
+  useEffect(() => setHoverIdx(-1), [variant, selected])
+  const idx = hoverIdx >= 0 ? hoverIdx : 11
+  const val = step >= 2 ? f.data[idx] : 0
+  const lineRef = useRef<SVGPathElement>(null)
+  const fcRef = useRef<SVGPathElement>(null)
+  useDraw(lineRef, step >= 2 && !bars, 1.3)
+  useDraw(fcRef, step >= 4, 0.9)
+
   return (
-    <svg viewBox="0 0 420 300" className="bx bx--cfo" aria-hidden="true" key={variant}>
-      <defs>
-        <linearGradient id="cf-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c6ff00" stopOpacity="0.24" />
-          <stop offset="1" stopColor="#c6ff00" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <text x="44" y="40" className="bx-t bx-t--d">
-        {f.label}
-      </text>
-      <text x="44" y="58" className="bx-t bx-t--s">
-        {f.delta}
-      </text>
-      <g transform="translate(330 30)">
-        <rect width="66" height="20" rx="10" className="cf-pill" />
-        <text x="33" y="14" textAnchor="middle" className="bx-t bx-t--xs">
-          sample data
-        </text>
-      </g>
-      <g className={`cf-grid ${at(1)}`}>
-        {[0, 25, 50, 75].map((v) => (
-          <g key={v}>
-            <path d={`M44,${Y(v)} H396`} className={v ? 'bx-hair bx-hair--dash' : 'bx-hair'} />
-            <text x="36" y={Y(v) + 3.5} textAnchor="end" className="bx-t bx-t--xs">
-              {v}
+    <div className={`v v-cf ${bars ? 'is-bars' : ''} ${selected ? 'is-live' : ''}`}>
+      <div className="cf-head">
+        <span>
+          <small>
+            {f.label} · {MONTHS[idx]} · sample
+          </small>
+          <b>
+            $<Roll v={val} fmt={(x) => x.toFixed(1)} />k
+          </b>
+        </span>
+        <span className={`cf-delta ${on(step >= 2)}`}>{f.delta}</span>
+      </div>
+      <svg
+        key={variant}
+        className="cf-chart"
+        viewBox="0 0 360 196"
+        onPointerMove={(e) => {
+          if (!selected || step < 3) return
+          const r = e.currentTarget.getBoundingClientRect()
+          const x = ((e.clientX - r.left) / r.width) * 360
+          setHoverIdx(Math.max(0, Math.min(11, Math.round((x - 8) / (344 / 14)))))
+        }}
+        onPointerLeave={() => setHoverIdx(-1)}
+      >
+        <defs>
+          <linearGradient id="cf2-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="cf-stop" stopOpacity="0.28" />
+            <stop offset="1" className="cf-stop" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[40, 60, 80].map((v) => (
+          <g key={v} className={`cf-grid ${on(step >= 1)}`}>
+            <path d={`M0,${Y(v)} H360`} />
+            <text x={360} y={Y(v) - 4} textAnchor="end">
+              {v}k
             </text>
           </g>
         ))}
+        <path d={`M${X(12) - 6},6 V182`} className={`cf-now ${on(step >= 4)}`} />
+        {bars ? (
+          pts.map(([x, y], i) => (
+            <rect key={i} x={x - 7} width="14" y={y} height={182 - y} rx="4" className={`cf-bar ${on(step >= 2)} ${i === idx && step >= 3 ? 'is-hi' : ''}`} style={{ transitionDelay: `${i * 45}ms` }} />
+          ))
+        ) : (
+          <>
+            <path d={`${line} L${last[0]},182 L${pts[0][0]},182 Z`} fill="url(#cf2-area)" className={`cf-area ${on(step >= 2)}`} />
+            <path ref={lineRef} d={line} pathLength={1} className="cf-line" />
+          </>
+        )}
+        <path d={band} className={`cf-band ${on(step >= 4)}`} />
+        <path ref={fcRef} d={fcLine} pathLength={1} className="cf-fc" />
+        {!bars &&
+          pts.map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={i === peak ? 3.4 : 2.2} className={`cf-pt ${on(step >= 3)} ${i === peak ? 'is-peak' : ''}`} style={{ transitionDelay: `${i * 35}ms` }} />
+          ))}
+        {step >= 3 && (
+          <g className="cf-scrub" transform={`translate(${pts[idx][0]} 0)`}>
+            <path d="M0,6 V182" />
+            {!bars && <circle cy={pts[idx][1]} r="5" />}
+          </g>
+        )}
         {['Q1', 'Q2', 'Q3', 'Q4'].map((q, i) => (
-          <text key={q} x={X(i * 3 + 1)} y="242" textAnchor="middle" className="bx-t bx-t--xs">
+          <text key={q} x={X(i * 3 + 1)} y={196} textAnchor="middle" className={`cf-x ${on(step >= 1)}`}>
             {q}
           </text>
         ))}
-        <text x={X(13)} y="242" textAnchor="middle" className="bx-t bx-t--xs cf-next">
+        <text x={X(13)} y={196} textAnchor="middle" className={`cf-x cf-x--n ${on(step >= 4)}`}>
           Next
         </text>
-      </g>
-      <path d={`${line} L${last[0]},226 L44,226 Z`} fill="url(#cf-area)" className={`cf-area ${at(2)}`} />
-      <path d={line} pathLength={1} className={`cf-line ${at(2)}`} />
-      <path d={band} className={`cf-band ${at(4)}`} />
-      <path d={fcLine} pathLength={1} className={`cf-fc ${at(4)}`} />
-      {pts.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={i === peak ? 3.6 : 2.4} className={`cf-pt ${at(3)} ${i === peak ? 'is-peak' : ''}`} style={{ transitionDelay: `${i * 40}ms` }} />
-      ))}
-      <path d={`M${pts[peak][0]},${pts[peak][1] + 6} V226`} className={`cf-guide ${at(5)}`} />
-      <g className={`cf-insight ${at(5)}`} transform="translate(44 256)">
-        <rect width="352" height="34" rx="12" className="bx-glass bx-glass--lime" />
-        <circle cx="16" cy="17" r="4" className="cf-insight__dot" />
-        <text x="28" y="21.5" className="bx-t">
-          {f.insight}
-        </text>
-      </g>
-    </svg>
+      </svg>
+      <div className={`cf-insight ${on(step >= 5)}`}>
+        <G n="chart" s={14} />
+        <Words text={f.insight} run={step >= 5} gap={40} />
+      </div>
+    </div>
   )
 }
 
